@@ -1,4 +1,4 @@
-/* Camada autenticada de acesso ao backend PostgreSQL. */
+/* Camada de acesso ao backend PostgreSQL. */
 (function (window) {
   const App = window.App = window.App || {};
   const base = "/api/v1";
@@ -24,14 +24,12 @@
     return payload;
   }
 
-  function showConnection(title, message, { login = false, retry = false } = {}) {
+  function showConnection(title, message, { retry = false } = {}) {
     App.Utils.$("#application").classList.add("hidden");
     App.Utils.$("#connection-view").classList.remove("hidden");
     App.Utils.$("#connection-title").textContent = title;
     App.Utils.$("#connection-message").textContent = message;
-    App.Utils.$("#admin-login").classList.toggle("hidden", !login);
     App.Utils.$("#connection-retry").classList.toggle("hidden", !retry);
-    App.Utils.$("#admin-logout").classList.add("hidden");
   }
 
   function legacyValue(key) {
@@ -85,7 +83,6 @@
     App.UI.renderAll();
     App.Utils.$("#connection-view").classList.add("hidden");
     App.Utils.$("#application").classList.remove("hidden");
-    App.Utils.$("#admin-logout").classList.remove("hidden");
     clearInterval(refreshTimer);
     refreshTimer = setInterval(refresh, 30000);
   }
@@ -100,12 +97,7 @@
       App.Satisfacao.init(satisfaction);
       App.UI.renderAll();
     } catch (error) {
-      if (error.status === 401) {
-        clearInterval(refreshTimer);
-        showConnection("Sessão expirada", "Entre novamente para continuar usando o painel.", { login: true });
-      } else {
-        console.error("Falha ao atualizar dados do painel.", error);
-      }
+      console.error("Falha ao atualizar dados do painel.", error);
     }
   }
 
@@ -118,14 +110,8 @@
       return;
     }
     try {
-      await request("/admin/session");
       await loadPanel();
     } catch (error) {
-      if (error.status === 401) {
-        showConnection("Acesso administrativo", "Digite o token administrativo configurado no arquivo .env.", { login: true });
-        App.Utils.$("#admin-token").focus();
-        return;
-      }
       showConnection("Não foi possível carregar o painel", error.message, { retry: true });
     }
   }
@@ -135,29 +121,7 @@
     initialize() {
       if (started) return;
       started = true;
-      App.Utils.$("#admin-login").addEventListener("submit", async event => {
-        event.preventDefault();
-        const token = App.Utils.$("#admin-token").value;
-        const errorOutput = App.Utils.$("#login-error");
-        errorOutput.textContent = "";
-        try {
-          await request("/admin/session", { method: "POST", body: { token } });
-          App.Utils.$("#admin-token").value = "";
-          await loadPanel();
-        } catch (error) {
-          errorOutput.textContent = error.message;
-        }
-      });
       App.Utils.$("#connection-retry").addEventListener("click", connect);
-      App.Utils.$("#admin-logout").addEventListener("click", async () => {
-        clearInterval(refreshTimer);
-        try {
-          await request("/admin/session", { method: "DELETE" });
-          showConnection("Acesso administrativo", "Digite o token administrativo configurado no arquivo .env.", { login: true });
-        } catch (error) {
-          App.Utils.toast(`Não foi possível encerrar a sessão: ${error.message}`);
-        }
-      });
       connect();
     },
     saveAppointment(item) {

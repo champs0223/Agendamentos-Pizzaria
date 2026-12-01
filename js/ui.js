@@ -77,10 +77,16 @@
     const subtotal = pizzas.reduce((sum, pizza) => sum + App.Utils.itemTotal(pizza), 0);
     const totals = App.Agendamentos.calculate(pizzas, Number($("#delivery-fee").value) || 0,
       $("#discount-type").value, Number($("#discount").value) || 0);
-    $("#subtotal-preview").textContent = App.Utils.money(subtotal);
-    $("#total-preview").textContent = App.Utils.money(totals.total);
-    $("#discount-preview").textContent = App.Utils.money(totals.discount);
-    $("#remaining-preview").textContent = App.Utils.money(Math.max(0, totals.total - (Number($("#deposit").value) || 0)));
+    const previous = App.Agendamentos.find(editingId);
+    const eventBooking = previous?.eventDetails?.type === "evento";
+    $("#subtotal-preview").textContent = App.Utils.money(eventBooking ? previous.subtotal : subtotal);
+    $("#total-preview").textContent = eventBooking && previous.eventDetails.estimatedTotal == null
+      ? "A combinar"
+      : App.Utils.money(eventBooking ? previous.total : totals.total);
+    $("#discount-preview").textContent = App.Utils.money(eventBooking ? previous.discountAmount : totals.discount);
+    $("#remaining-preview").textContent = eventBooking && previous.eventDetails.estimatedTotal == null
+      ? "A combinar"
+      : App.Utils.money(Math.max(0, (eventBooking ? previous.total : totals.total) - (Number($("#deposit").value) || 0)));
     $("#pizza-count").textContent = String(pizzas.reduce((sum, pizza) => sum + (Number(pizza.quantity) || 0), 0));
     $("#items-total").textContent = App.Utils.money(subtotal);
     $("#selected-items").innerHTML = pizzas.length ? `<ul>${pizzas.map(pizza =>
@@ -180,7 +186,14 @@
     const deliveryFee = Math.max(0, Number($("#delivery-fee").value) || 0);
     const discountType = $("#discount-type").value;
     const discountValue = Math.max(0, Number($("#discount").value) || 0);
-    const totals = App.Agendamentos.calculate(pizzas, deliveryFee, discountType, discountValue);
+    const eventBooking = previous?.eventDetails?.type === "evento";
+    const totals = eventBooking
+      ? {
+        discount: Number(previous.discountAmount) || 0,
+        subtotal: Number(previous.subtotal) || 0,
+        total: Number(previous.total) || 0
+      }
+      : App.Agendamentos.calculate(pizzas, deliveryFee, discountType, discountValue);
     const orderedAt = previous?.orderedAt || App.Utils.localDateTime();
     const orderDate = orderedAt.slice(0, 10) || App.Utils.todayISO();
     return {
@@ -262,6 +275,12 @@
   }
 
   function compactItems(item) {
+    if (item.eventDetails?.type === "evento") {
+      const flavors = item.eventDetails.flavors.length
+        ? item.eventDetails.flavors.join(", ")
+        : "Sabores do Chef";
+      return `Evento · ${item.people} convidados · ${flavors}`;
+    }
     return item.pizzas.map(pizza => `${pizza.quantity}x ${pizza.flavor} ${pizza.size}`).join(", ");
   }
 
@@ -301,9 +320,10 @@
 
   function kitchenCard(item) {
     const isMassas = item.type === "massas";
+    const quotePending = item.eventDetails?.type === "evento" && item.eventDetails.estimatedTotal == null;
     const address = App.Utils.address(item);
-    const total = App.Utils.money(item.total);
-    const balance = App.Utils.money(App.Utils.balance(item));
+    const total = quotePending ? "A combinar" : App.Utils.money(item.total);
+    const balance = quotePending ? "A combinar" : App.Utils.money(App.Utils.balance(item));
     const moment = `${App.Utils.displayDate(item.date)} · ${App.Utils.escape(item.time)}${isMassas ? ` · #${item.orderNumber}` : ""}`;
     const nextLabel = {
       Recebido: "Iniciar preparo",
@@ -359,7 +379,15 @@
       ? todayBuffets.map(kitchenCard).join("")
       : '<div class="empty">Nenhum buffet pendente para hoje.</div>';
     $("#upcoming-buffets").innerHTML = upcoming.length
-      ? upcoming.map(item => `<div class="upcoming-card"><strong>${App.Utils.displayDate(item.date)} · ${App.Utils.escape(item.time)}</strong> — ${App.Utils.escape(item.name)} <span class="type-badge ${item.type === "massas" ? "type-massas" : "type-buffet"}">${item.type === "massas" ? "Massas" : "Buffet"}</span><span class="muted">(${item.pizzas.reduce((sum, pizza) => sum + (Number(pizza.quantity) || 0), 0)} pizzas · ${App.Utils.money(item.total)})</span></div>`).join("")
+      ? upcoming.map(item => {
+        const quantity = item.eventDetails?.type === "evento"
+          ? `${item.people} convidados`
+          : `${item.pizzas.reduce((sum, pizza) => sum + (Number(pizza.quantity) || 0), 0)} pizzas`;
+        const total = item.eventDetails?.type === "evento" && item.eventDetails.estimatedTotal == null
+          ? "A combinar"
+          : App.Utils.money(item.total);
+        return `<div class="upcoming-card"><strong>${App.Utils.displayDate(item.date)} · ${App.Utils.escape(item.time)}</strong> — ${App.Utils.escape(item.name)} <span class="type-badge ${item.type === "massas" ? "type-massas" : "type-buffet"}">${item.type === "massas" ? "Massas" : "Buffet"}</span><span class="muted">(${quantity} · ${total})</span></div>`;
+      }).join("")
       : '<p class="muted">Nenhum agendamento futuro.</p>';
     renderMetrics();
   }
@@ -395,10 +423,20 @@
       const map = address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : "";
       const digits = String(item.phone || "").replace(/\D/g, "");
       const whatsapp = digits.startsWith("55") ? digits : `55${digits}`;
-      const totals = App.Agendamentos.calculate(item.pizzas, item.deliveryFee, item.discountType, item.discountValue);
+      const eventBooking = item.eventDetails?.type === "evento";
+      const totals = eventBooking
+        ? { subtotal: Number(item.subtotal) || 0, discount: Number(item.discountAmount) || 0 }
+        : App.Agendamentos.calculate(item.pizzas, item.deliveryFee, item.discountType, item.discountValue);
       const discount = item.discountType === "percent"
         ? `${item.discountValue}% (${App.Utils.money(totals.discount)})`
         : App.Utils.money(totals.discount);
+      const eventDetails = item.eventDetails;
+      const itemDetails = eventBooking
+        ? `<div><p><strong>Detalhes do evento:</strong></p><p>Cardápio: ${eventDetails.menu === "chef" ? "Sabores do Chef" : "Standard"}</p><p>Convidados: 11+ anos: ${eventDetails.age11Plus}; 6 a 10: ${eventDetails.age6To10}; 0 a 5: ${eventDetails.age0To5}</p><p>Alergias/restrições: ${App.Utils.escape(eventDetails.allergies || "Nenhuma")}</p><p>Sabores: ${App.Utils.escape(eventDetails.flavors.length ? eventDetails.flavors.join(", ") : "A combinar com o Chef")}</p></div>`
+        : `<div><p><strong>Pizzas:</strong></p><ul>${item.pizzas.map(pizza => `<li>${pizzaDescription(pizza)}</li>`).join("")}</ul></div>`;
+      const estimatedTotal = eventBooking && eventDetails.estimatedTotal == null
+        ? "A combinar"
+        : App.Utils.money(item.total);
       const eta = isMassas && item.etaMinutes
         ? ` · previsão ${App.Utils.escape(App.Utils.addMinutes(`${item.date}T${item.time}`, item.etaMinutes))}`
         : "";
@@ -409,10 +447,10 @@
         <div class="card-head"><div><h3>${App.Utils.escape(item.name)}</h3><div class="card-date">${orderMoment}${late ? ' · <strong>Atrasado</strong>' : ""}</div></div>
           <div class="card-badges"><span class="type-badge ${isMassas ? "type-massas" : "type-buffet"}">${isMassas ? "Massas para pizzaria" : "Buffet"}</span><span class="badge ${App.Utils.statusClass(item.status)}">${App.Utils.escape(item.status || "Agendado")}</span></div></div>
         <div class="card-grid"><div><p><strong>Telefone:</strong> ${App.Utils.escape(item.phone)}</p><p><strong>Endereço:</strong> ${App.Utils.escape(address || "Não informado")}</p>${!isMassas && item.people ? `<p><strong>Pessoas:</strong> ${App.Utils.escape(item.people)}</p>` : ""}${isMassas ? `<p><strong>Pagamento:</strong> ${App.Utils.escape(item.paymentForm || "Pendente")}</p>` : ""}</div>
-          <div><p><strong>Pizzas:</strong></p><ul>${item.pizzas.map(pizza => `<li>${pizzaDescription(pizza)}</li>`).join("")}</ul></div>
+          ${itemDetails}
           <div><p><strong>Observações:</strong> ${App.Utils.escape(item.notes || "Nenhuma")}</p></div>
-          <div><p><strong>Subtotal:</strong> ${App.Utils.money(totals.subtotal)} · <strong>Taxa:</strong> ${App.Utils.money(item.deliveryFee)} · <strong>Desconto:</strong> ${discount}</p>
-            <p><strong>Total:</strong> ${App.Utils.money(item.total)}${isMassas ? "" : ` · <strong>Sinal:</strong> ${App.Utils.money(item.deposit)} · <strong>Restante:</strong> ${App.Utils.money(App.Utils.balance(item))}`}</p></div></div>
+          <div><p><strong>Subtotal:</strong> ${eventBooking && eventDetails.estimatedTotal == null ? "A combinar" : App.Utils.money(totals.subtotal)} · <strong>Taxa:</strong> ${App.Utils.money(item.deliveryFee)} · <strong>Desconto:</strong> ${discount}</p>
+            <p><strong>Total:</strong> ${estimatedTotal}${isMassas ? "" : ` · <strong>Sinal:</strong> ${App.Utils.money(item.deposit)} · <strong>Restante:</strong> ${App.Utils.money(App.Utils.balance(item))}`}</p></div></div>
         <div class="card-actions"><select aria-label="Alterar status de ${App.Utils.escape(item.name)}" data-status-id="${App.Utils.escape(item.id)}">${statusOptions}</select>
           <button class="secondary small-btn" data-edit="${App.Utils.escape(item.id)}" type="button">Editar</button><button class="danger small-btn" data-delete="${App.Utils.escape(item.id)}" type="button">Excluir</button>
           <button class="secondary small-btn" data-print="${App.Utils.escape(item.id)}" type="button">Imprimir comanda</button><a class="secondary small-btn" href="https://wa.me/${encodeURIComponent(whatsapp)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
@@ -428,7 +466,15 @@
       .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`));
     const massas = summary.deliveries.filter(item => item.type === "massas")
       .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`));
-    const delivery = item => `<li>${App.Utils.escape(item.name)}${App.Utils.address(item) ? ` · ${App.Utils.escape(App.Utils.address(item))}` : ""} (${item.pizzas.reduce((sum, pizza) => sum + (Number(pizza.quantity) || 0), 0)} pizzas) — ${App.Utils.money(item.total)}</li>`;
+    const delivery = item => {
+      const quantity = item.eventDetails?.type === "evento"
+        ? `${item.people} convidados`
+        : `${item.pizzas.reduce((sum, pizza) => sum + (Number(pizza.quantity) || 0), 0)} pizzas`;
+      const total = item.eventDetails?.type === "evento" && item.eventDetails.estimatedTotal == null
+        ? "A combinar"
+        : App.Utils.money(item.total);
+      return `<li>${App.Utils.escape(item.name)}${App.Utils.address(item) ? ` · ${App.Utils.escape(App.Utils.address(item))}` : ""} (${quantity}) — ${total}</li>`;
+    };
     $("#summary-content").innerHTML = `<div><h3>Produção — ${dateISO ? App.Utils.displayDate(dateISO) : "data inválida"}</h3>
       <p><strong>Total de pizzas:</strong> ${summary.pizzaCount}</p><p><strong>Faturamento buffets:</strong> ${App.Utils.money(summary.buffetRevenue)}</p>
       <p><strong>Faturamento de massas:</strong> ${App.Utils.money(summary.massasRevenue)}</p><p><strong>Total geral:</strong> ${App.Utils.money(summary.revenue)}</p><p><strong>Sinais recebidos:</strong> ${App.Utils.money(summary.received)}</p>

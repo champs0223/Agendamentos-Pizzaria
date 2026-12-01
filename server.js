@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { timingSafeEqual, randomBytes, randomUUID } from "node:crypto";
+import { timingSafeEqual, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +7,7 @@ import pg from "pg";
 import {
   InputError,
   normalizeAppointment,
+  normalizeEventBooking,
   normalizeFeedback,
   normalizeMenu,
   STATUSES
@@ -14,10 +15,8 @@ import {
 
 const { Pool } = pg;
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const REQUIRED_ENV = ["DATABASE_URL", "ORDERS_BOT_TOKEN", "SATISFACTION_BOT_TOKEN", "ADMIN_API_TOKEN"];
-const SESSION_COOKIE = "mascavo_admin_session";
-const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
-const sessions = new Map();
+const REQUIRED_ENV = ["DATABASE_URL", "ORDERS_BOT_TOKEN", "SATISFACTION_BOT_TOKEN"];
+const eventRequests = new Map();
 const missing = REQUIRED_ENV.filter(name => !process.env[name]);
 if (missing.length) {
   throw new Error(`Configure as variáveis obrigatórias no arquivo .env: ${missing.join(", ")}.`);
@@ -60,23 +59,6 @@ function authorized(request, expectedToken) {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-function cookieValue(request, name) {
-  const cookies = String(request.headers.cookie || "").split(";");
-  const entry = cookies.map(cookie => cookie.trim()).find(cookie => cookie.startsWith(`${name}=`));
-  return entry ? entry.slice(name.length + 1) : "";
-}
-
-function isAdminSession(request) {
-  const sessionId = cookieValue(request, SESSION_COOKIE);
-  const expiresAt = sessions.get(sessionId);
-  if (!expiresAt) return false;
-  if (expiresAt <= Date.now()) {
-    sessions.delete(sessionId);
-    return false;
-  }
-  return true;
-}
-
 function sameOrigin(request) {
   const origin = request.headers.origin;
   if (!origin) return true;
@@ -85,6 +67,49 @@ function sameOrigin(request) {
   } catch {
     return false;
   }
+}
+
+function allowEventOrigin(request, response) {
+  const origin = String(request.headers.origin || "");
+  let normalizedOrigin = "";
+  try {
+    normalizedOrigin = new URL(origin).origin;
+  } catch {
+    normalizedOrigin = "";
+  }
+  const configuredOrigins = String(process.env.CHATBOT_ORIGINS || "")
+    .split(",")
+    .map(value => value.trim())
+    .filter(Boolean);
+  if (!normalizedOrigin || (!sameOrigin(request) && !configuredOrigins.includes(normalizedOrigin))) {
+    sendJson(response, 403, { error: { code: "origin_denied", message: "Origem do chatbot não autorizada." } });
+    return false;
+  }
+  response.setHeader("access-control-allow-origin", normalizedOrigin);
+  response.setHeader("vary", "Origin");
+  response.setHeader("access-control-allow-methods", "POST, OPTIONS");
+  response.setHeader("access-control-allow-headers", "Content-Type");
+  response.setHeader("access-control-max-age", "600");
+  return true;
+}
+
+function withinEventRateLimit(request) {
+  const now = Date.now();
+  const key = request.socket.remoteAddress || "unknown";
+  const current = eventRequests.get(key);
+  if (!current || current.resetAt <= now) {
+    eventRequests.set(key, { count: 1, resetAt: now + 60_000 });
+  } else if (current.count >= 10) {
+    return false;
+  } else {
+    current.count += 1;
+  }
+  if (eventRequests.size > 5000) {
+    for (const [address, entry] of eventRequests) {
+      if (entry.resetAt <= now) eventRequests.delete(address);
+    }
+  }
+  return true;
 }
 
 async function requireToken(request, response, token, label) {
@@ -98,9 +123,7 @@ async function requireAdmin(request, response) {
     sendJson(response, 403, { error: { code: "origin_denied", message: "Origem da requisição não autorizada." } });
     return false;
   }
-  if (isAdminSession(request) || authorized(request, process.env.ADMIN_API_TOKEN)) return true;
-  sendJson(response, 401, { error: { code: "unauthorized", message: "Autenticação administrativa necessária." } });
-  return false;
+  return true;
 }
 
 async function readJson(request) {
@@ -132,6 +155,7 @@ function appointmentSelect() {
       a.delivery_fee AS "deliveryFee", a.discount_type AS "discountType",
       a.discount_value AS "discountValue", a.discount_amount AS "discountAmount",
       a.subtotal, a.total, a.deposit, a.eta_minutes AS "etaMinutes", a.notes,
+      a.event_details AS "eventDetails",
       a.order_number AS "orderNumber", a.created_at AS "createdAt",
       COALESCE(json_agg(json_build_object(
         'flavor', ai.flavor, 'category', ai.category, 'size', ai.size,
@@ -143,39 +167,50 @@ function appointmentSelect() {
 
 async function handleApi(request, response, url) {
   const pathname = url.pathname;
-  if (pathname === "/api/v1/admin/session") {
-    if (request.method === "GET") {
-      if (!isAdminSession(request)) {
-        return sendJson(response, 401, { error: { code: "unauthorized", message: "Sessão administrativa necessária." } });
-      }
-      return sendJson(response, 200, { authenticated: true });
-    }
-    if (request.method === "POST") {
-      if (!sameOrigin(request)) {
-        throw new HttpError(403, "origin_denied", "Origem da requisição não autorizada.");
-      }
-      const body = await readJson(request);
-      if (!authorized({ headers: { authorization: `Bearer ${body?.token || ""}` } }, process.env.ADMIN_API_TOKEN)) {
-        return sendJson(response, 401, { error: { code: "unauthorized", message: "Token administrativo inválido." } });
-      }
-      const sessionId = randomBytes(32).toString("base64url");
-      sessions.set(sessionId, Date.now() + SESSION_TTL_MS);
-      const secure = request.socket.encrypted ? "; Secure" : "";
-      response.setHeader("set-cookie", `${SESSION_COOKIE}=${encodeURIComponent(sessionId)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}${secure}`);
-      return sendJson(response, 200, { authenticated: true });
-    }
-    if (request.method === "DELETE") {
-      const sessionId = cookieValue(request, SESSION_COOKIE);
-      sessions.delete(sessionId);
-      response.setHeader("set-cookie", `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
-      return sendJson(response, 200, { authenticated: false });
-    }
-    throw new HttpError(405, "method_not_allowed", "Método não permitido.");
-  }
-
   if (request.method === "GET" && pathname === "/api/v1/health") {
     await pool.query("SELECT 1");
     return sendJson(response, 200, { status: "ok", database: "connected" });
+  }
+
+  if (pathname === "/api/v1/eventos" && request.method === "OPTIONS") {
+    if (!allowEventOrigin(request, response)) return;
+    response.writeHead(204);
+    response.end();
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/v1/eventos") {
+    if (!allowEventOrigin(request, response)) return;
+    if (!withinEventRateLimit(request)) {
+      return sendJson(response, 429, { error: { code: "rate_limited", message: "Muitas solicitações. Aguarde um minuto e tente novamente." } });
+    }
+    const appointment = normalizeEventBooking(await readJson(request));
+    const result = await pool.query(
+      `INSERT INTO appointments (
+        id, external_id, source, type, name, phone, appointment_date, appointment_time,
+        street, street_number, neighborhood, complement, reference_point, people,
+        status, payment_form, delivery_fee, discount_type, discount_value,
+        discount_amount, subtotal, total, deposit, eta_minutes, notes, event_details
+      ) VALUES (
+        $1, $2, 'orders-chatbot', 'buffet', $3, $4, $5, $6, $7, $8, $9, $10,
+        $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, NULL, $22, $23::jsonb
+      ) ON CONFLICT (source, external_id) DO NOTHING RETURNING id`,
+      [
+        randomUUID(), appointment.externalId, appointment.name, appointment.phone,
+        appointment.date, appointment.time, appointment.street, appointment.number,
+        appointment.neighborhood, appointment.complement, appointment.reference,
+        appointment.people, appointment.status, appointment.paymentForm,
+        appointment.deliveryFee, appointment.discountType, appointment.discountValue,
+        appointment.discountAmount, appointment.subtotal, appointment.total,
+        appointment.deposit, appointment.notes, JSON.stringify(appointment.eventDetails)
+      ]
+    );
+    if (result.rowCount) return sendJson(response, 201, { id: result.rows[0].id, duplicate: false });
+    const existing = await pool.query(
+      "SELECT id FROM appointments WHERE source = 'orders-chatbot' AND external_id = $1",
+      [appointment.externalId]
+    );
+    return sendJson(response, 200, { id: existing.rows[0].id, duplicate: true });
   }
 
   if (request.method === "GET" && pathname === "/api/v1/cardapio") {
@@ -199,10 +234,10 @@ async function handleApi(request, response, url) {
           id, external_id, source, type, name, phone, appointment_date, appointment_time,
           street, street_number, neighborhood, complement, reference_point, people,
           status, payment_form, delivery_fee, discount_type, discount_value,
-          discount_amount, subtotal, total, deposit, eta_minutes, notes
+          discount_amount, subtotal, total, deposit, eta_minutes, notes, event_details
         ) VALUES (
           $1, $2, 'orders-chatbot', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-          $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24
+          $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25::jsonb
         ) ON CONFLICT (source, external_id) DO NOTHING RETURNING id`,
         [
           id, appointment.externalId, appointment.type, appointment.name, appointment.phone,
@@ -211,7 +246,8 @@ async function handleApi(request, response, url) {
           appointment.people, appointment.status, appointment.paymentForm,
           appointment.deliveryFee, appointment.discountType, appointment.discountValue,
           appointment.discountAmount, appointment.subtotal, appointment.total,
-          appointment.deposit, appointment.etaMinutes, appointment.notes
+          appointment.deposit, appointment.etaMinutes, appointment.notes,
+          appointment.eventDetails ? JSON.stringify(appointment.eventDetails) : "{}"
         ]
       );
       if (!inserted.rowCount) {
@@ -339,7 +375,8 @@ async function handleApi(request, response, url) {
           complement = $10, reference_point = $11, people = $12, status = $13,
           payment_form = $14, delivery_fee = $15, discount_type = $16, discount_value = $17,
           discount_amount = $18, subtotal = $19, total = $20, deposit = $21,
-          eta_minutes = $22, notes = $23, order_number = $24, updated_at = now()
+          eta_minutes = $22, notes = $23, order_number = $24, event_details = $25::jsonb,
+          updated_at = now()
          WHERE id = $1`,
         [
           id, appointment.type, appointment.name, appointment.phone, appointment.date,
@@ -348,7 +385,7 @@ async function handleApi(request, response, url) {
           appointment.paymentForm, appointment.deliveryFee, appointment.discountType,
           appointment.discountValue, appointment.discountAmount, appointment.subtotal,
           appointment.total, appointment.deposit, appointment.etaMinutes, appointment.notes,
-          orderNumber
+          orderNumber, JSON.stringify(appointment.eventDetails || {})
         ]
       );
       await client.query("DELETE FROM appointment_items WHERE appointment_id = $1", [id]);
@@ -571,7 +608,8 @@ async function serveStatic(request, response, pathname) {
   }
   const relative = requested === "/" ? "index.html" : requested.slice(1);
   const isAllowed = relative === "index.html" ||
-    /^(css|js)\/[a-zA-Z0-9._-]+\.(css|js)$/.test(relative);
+    /^(css|js)\/[a-zA-Z0-9._-]+\.(css|js)$/.test(relative) ||
+    /^img\/[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp|gif|svg)$/.test(relative);
   if (!isAllowed) throw new HttpError(404, "not_found", "Arquivo não encontrado.");
   const absolute = path.resolve(ROOT, relative);
   if (!absolute.startsWith(`${ROOT}${path.sep}`)) throw new HttpError(404, "not_found", "Arquivo não encontrado.");

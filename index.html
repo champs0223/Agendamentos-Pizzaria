@@ -12,26 +12,21 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><div class="brand-icon" aria-hidden="true">M</div><div><h1>Mascavo Pizzas</h1><small>Painel de operação</small></div></div>
-    <div class="topbar-note"><span class="online-dot" aria-hidden="true"></span> Gestão de pedidos <button id="admin-logout" class="secondary small-btn hidden" type="button">Sair</button></div>
+    <div class="brand"><div class="brand-icon" aria-hidden="true"><img src="img/pizza-icon.jpg" alt="Pizza" class="brand-pizza-img"></div><div><h1>Mascavo Pizzas</h1><small>Painel de operação</small></div></div>
+    <div class="topbar-note"><span class="online-dot" aria-hidden="true"></span> Gestão de pedidos</div>
   </header>
   <section id="connection-view" class="connection-view" aria-live="polite">
     <article class="connection-card">
       <p class="eyebrow">MASCAVO PIZZAS</p>
       <h2 id="connection-title">Conectando ao banco de dados</h2>
       <p id="connection-message" class="muted">Aguarde enquanto verifico a API local.</p>
-      <form id="admin-login" class="hidden">
-        <label for="admin-token">Token administrativo</label>
-        <input id="admin-token" type="password" autocomplete="current-password" required>
-        <p id="login-error" class="field-error" role="alert"></p>
-        <button class="primary" type="submit">Entrar no painel</button>
-      </form>
       <button id="connection-retry" class="secondary hidden" type="button">Tentar novamente</button>
     </article>
   </section>
   <main id="application" class="hidden">
     <section class="page-intro">
       <div><p class="eyebrow">CENTRAL DE OPERAÇÕES</p><h2>Organize sua produção</h2><p>Acompanhe massas para pizzarias, buffets e a experiência dos clientes. Os bots podem enviar pedidos e avaliações pela API.</p></div>
+      <div class="hero-pizza-wrap"><img src="img/pizza-hero.jpg" alt="Pizza artesanal" class="hero-pizza-img"></div>
     </section>
     <nav class="tabs" aria-label="Seções">
       <button class="tab active" data-tab="kitchen" type="button"><span aria-hidden="true">▦</span> Visão geral</button>

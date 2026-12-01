@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS appointments (
   deposit numeric(12, 2) NOT NULL DEFAULT 0 CHECK (deposit >= 0),
   eta_minutes integer CHECK (eta_minutes IS NULL OR eta_minutes > 0),
   notes varchar(1000) NOT NULL DEFAULT '',
+  event_details jsonb NOT NULL DEFAULT '{}'::jsonb
+    CHECK (jsonb_typeof(event_details) = 'object'),
   order_number integer,
   order_date date NOT NULL DEFAULT CURRENT_DATE,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -43,6 +45,9 @@ CREATE TABLE IF NOT EXISTS appointments (
   CONSTRAINT buffet_people_positive CHECK (people IS NULL OR people > 0),
   CONSTRAINT unique_external_appointment UNIQUE (source, external_id)
 );
+
+ALTER TABLE appointments
+  ADD COLUMN IF NOT EXISTS event_details jsonb NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS appointments_by_schedule
   ON appointments (type, appointment_date, appointment_time);

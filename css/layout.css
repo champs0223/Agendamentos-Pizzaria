@@ -155,6 +155,14 @@ main { max-width: 1280px; margin: 0 auto 60px; padding: 0 28px; }
 .integration-note { margin: 16px 0; padding: 16px 18px; border: 1px solid #eadbc6; border-radius: 11px; background: #fbf5eb; color: #66503a; }
 .integration-note strong { color: var(--dark); }
 .integration-note p { margin: 5px 0 0; font-size: .9rem; }
+/* Imagens de pizza */
+.brand-pizza-img { width: 44px; height: 44px; border-radius: 13px; object-fit: cover; display: block; }
+.brand-icon { overflow: hidden; padding: 0; }
+.hero-pizza-wrap { flex: 0 0 auto; }
+.hero-pizza-img { width: 220px; height: 220px; object-fit: cover; border-radius: 50%; box-shadow: 0 8px 32px rgba(0,0,0,.35), 0 0 0 6px rgba(255,255,255,.12); display: block; transition: transform .3s ease; }
+.hero-pizza-img:hover { transform: scale(1.05) rotate(3deg); }
+@media (max-width: 760px) { .hero-pizza-wrap { display: none; } }
+
 @media (max-width: 760px) {
   .topbar { padding: 14px 18px; }
   main { padding: 0 18px; }
@@ -169,6 +177,14 @@ main { max-width: 1280px; margin: 0 auto 60px; padding: 0 28px; }
   .page-intro p:not(.eyebrow) { max-width: 28ch; font-size: .88rem; }
   .overview, .satisfaction-metrics { grid-template-columns: 1fr; }
 }
+/* Imagens de pizza */
+.brand-pizza-img { width: 44px; height: 44px; border-radius: 13px; object-fit: cover; display: block; }
+.brand-icon { overflow: hidden; padding: 0; }
+.hero-pizza-wrap { flex: 0 0 auto; }
+.hero-pizza-img { width: 220px; height: 220px; object-fit: cover; border-radius: 50%; box-shadow: 0 8px 32px rgba(0,0,0,.35), 0 0 0 6px rgba(255,255,255,.12); display: block; transition: transform .3s ease; }
+.hero-pizza-img:hover { transform: scale(1.05) rotate(3deg); }
+@media (max-width: 760px) { .hero-pizza-wrap { display: none; } }
+
 @media (max-width: 760px) {
   .topbar { padding: 15px 18px; }
   .filters { grid-template-columns: 1fr 1fr; }

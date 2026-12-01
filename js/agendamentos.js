@@ -125,7 +125,8 @@
       else if (!item.date) errors.date = "Data inválida. Informe uma data existente no formato dd/mm/aaaa.";
       if (!item.time) errors.time = "Informe o horário no formato HH:MM.";
       else if (!App.Utils.timeValid(item.time)) errors.time = "Horário inválido. Use 00:00 a 23:59.";
-      if (!item.pizzas.length || item.pizzas.some(pizza =>
+      const eventBooking = item.type === "buffet" && item.eventDetails?.type === "evento";
+      if ((!item.pizzas.length && !eventBooking) || item.pizzas.some(pizza =>
         !pizza.flavor || !["Broto", "Média", "Grande"].includes(pizza.size) ||
         !Number.isInteger(pizza.quantity) || pizza.quantity < 1 ||
         !Number.isFinite(pizza.unitPrice) || pizza.unitPrice < 0

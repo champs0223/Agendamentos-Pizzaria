@@ -16,7 +16,7 @@ O projeto inclui um backend Node.js e um esquema PostgreSQL em `db/schema.sql`. 
    sudo -iu postgres createdb --owner="$USER" mascavo
    ```
 
-2. Copie `.env.example` para `.env`; a URL local usa autenticação por socket e o usuário PostgreSQL com o mesmo nome do usuário Linux que inicia o servidor. Gere três tokens distintos com pelo menos 32 caracteres para `ORDERS_BOT_TOKEN`, `SATISFACTION_BOT_TOKEN` e `ADMIN_API_TOKEN` (por exemplo, com `openssl rand -hex 32`). Não compartilhe nem versione o arquivo `.env`.
+2. Copie `.env.example` para `.env`; a URL local usa autenticação por socket e o usuário PostgreSQL com o mesmo nome do usuário Linux que inicia o servidor. Gere dois tokens distintos com pelo menos 32 caracteres para `ORDERS_BOT_TOKEN` e `SATISFACTION_BOT_TOKEN` (por exemplo, com `openssl rand -hex 32`). Não compartilhe nem versione o arquivo `.env`.
 3. Instale as dependências e inicie o servidor:
 
    ```bash
@@ -24,23 +24,49 @@ O projeto inclui um backend Node.js e um esquema PostgreSQL em `db/schema.sql`. 
    npm start
    ```
 
-O servidor executa o esquema SQL ao iniciar e serve o painel e a API na porta definida por `PORT` (8000 por padrão). A inicialização falha claramente se o banco ou as configurações necessárias estiverem indisponíveis. O painel faz login com `ADMIN_API_TOKEN`; o navegador recebe somente uma sessão temporária HTTP-only, nunca o token administrativo.
+O servidor executa o esquema SQL ao iniciar e serve o painel e a API na porta definida por `PORT` (8000 por padrão). A inicialização falha claramente se o banco ou as configurações necessárias estiverem indisponíveis. O painel abre diretamente sem tela de login e aceita apenas requisições da mesma origem.
 
 ## API disponível
 
 - `POST /api/v1/agendamentos`: recebe pedidos de massas ou buffet usando `ORDERS_BOT_TOKEN`. Exige `externalId` único por pedido, `type` (`massas` ou `buffet`), cliente, telefone, data e horário ISO, endereço e lista `pizzas`. Os valores são recalculados no servidor; reenvios com o mesmo identificador são idempotentes.
+- `POST /api/v1/eventos`: recebe solicitações de eventos do chatbot web, sem credencial no navegador. Valida a origem (mesma origem ou `CHATBOT_ORIGINS`), limita a 10 solicitações por minuto por IP e grava o buffet com convidados, sabores, restrições e orçamento em `event_details`; não cria itens de pizza artificiais. Configure a origem exata do frontend em `CHATBOT_ORIGINS` quando ele estiver em outro domínio.
 - `POST /api/v1/avaliacoes`: recebe avaliações usando `SATISFACTION_BOT_TOKEN`, com `externalId`, `rating` de 1 a 5 e, opcionalmente, `appointmentId`, `customerName`, `comment` e `createdAt`.
 - `GET /api/v1/cardapio`: retorna apenas os sabores disponíveis, para o chatbot consultar.
-- `GET /api/v1/admin/agendamentos`, `GET /api/v1/admin/satisfacao` e `GET /api/v1/admin/cardapio`: leitura administrativa protegida pela sessão do painel ou `ADMIN_API_TOKEN`.
-- `PUT /api/v1/admin/agendamentos/:id`, `DELETE /api/v1/admin/agendamentos/:id`, `PATCH /api/v1/admin/agendamentos/:id/status` e `PUT /api/v1/admin/cardapio`: alterações administrativas; o painel usa uma sessão HTTP-only.
-- `POST /api/v1/admin/session`: troca o token administrativo por uma sessão temporária segura para o painel.
+- `GET /api/v1/admin/agendamentos`, `GET /api/v1/admin/satisfacao` e `GET /api/v1/admin/cardapio`: leitura dos dados do painel, restrita à mesma origem.
+- `PUT /api/v1/admin/agendamentos/:id`, `DELETE /api/v1/admin/agendamentos/:id`, `PATCH /api/v1/admin/agendamentos/:id/status` e `PUT /api/v1/admin/cardapio`: alterações do painel, restritas à mesma origem.
 - `GET /api/v1/health`: verifica a conexão com o banco.
 
-Os três tokens são credenciais de servidor para servidor. **Não coloque `ADMIN_API_TOKEN` no JavaScript do navegador.** Use HTTPS na hospedagem pública e forneça os tokens aos bots por configuração segura.
+Os tokens dos bots são credenciais de servidor para servidor. Use HTTPS na hospedagem pública e forneça os tokens aos bots por configuração segura.
 
 ### Formatos dos webhooks
 
 Envie `Authorization: Bearer <token>` e `Content-Type: application/json`. `externalId` deve ser estável e único em cada chatbot para permitir reenvios seguros.
+
+Solicitação de evento (`POST /api/v1/eventos`) usa `Content-Type: application/json`, valida a origem do navegador e não recebe token no cliente:
+
+```json
+{
+  "externalId": "evento-123",
+  "name": "Cliente Exemplo",
+  "phone": "11987654321",
+  "date": "2026-12-10",
+  "time": "18:30",
+  "street": "Rua Principal",
+  "number": "12",
+  "neighborhood": "Centro",
+  "paymentForm": "Pix",
+  "eventDetails": {
+    "type": "evento",
+    "age11Plus": 10,
+    "age6To10": 2,
+    "age0To5": 1,
+    "allergies": "Lactose",
+    "menu": "standard",
+    "flavors": ["Calabresa", "Margherita"],
+    "estimatedTotal": 948
+  }
+}
+```
 
 Pedido (`POST /api/v1/agendamentos`):
 
