@@ -172,7 +172,7 @@ async function handleApi(request, response, url) {
     return sendJson(response, 200, { status: "ok", database: "connected" });
   }
 
-  if (pathname === "/api/v1/eventos" && request.method === "OPTIONS") {
+  if ((pathname === "/api/v1/eventos" || pathname === "/api/v1/chatbot/massas") && request.method === "OPTIONS") {
     if (!allowEventOrigin(request, response)) return;
     response.writeHead(204);
     response.end();
@@ -211,6 +211,78 @@ async function handleApi(request, response, url) {
       [appointment.externalId]
     );
     return sendJson(response, 200, { id: existing.rows[0].id, duplicate: true });
+  }
+
+  if (request.method === "POST" && pathname === "/api/v1/chatbot/massas") {
+    if (!allowEventOrigin(request, response)) return;
+    if (!withinEventRateLimit(request)) {
+      return sendJson(response, 429, { error: { code: "rate_limited", message: "Muitas solicitações. Aguarde um minuto e tente novamente." } });
+    }
+    const appointment = normalizeAppointment({ ...(await readJson(request)), type: "massas" });
+    const client = await pool.connect();
+    let responseData;
+    let status = 201;
+    try {
+      await client.query("BEGIN");
+      const id = randomUUID();
+      const inserted = await client.query(
+        `INSERT INTO appointments (
+          id, external_id, source, type, name, phone, appointment_date, appointment_time,
+          street, street_number, neighborhood, complement, reference_point, people,
+          status, payment_form, delivery_fee, discount_type, discount_value,
+          discount_amount, subtotal, total, deposit, eta_minutes, notes, event_details
+        ) VALUES (
+          $1, $2, 'orders-chatbot-massas', 'massas', $3, $4, $5, $6, $7, $8, $9, $10, $11,
+          NULL, $12, $13, $14, $15, $16, $17, $18, $19, 0, $20, $21, '{}'::jsonb
+        ) ON CONFLICT (source, external_id) DO NOTHING RETURNING id`,
+        [
+          id, appointment.externalId, appointment.name, appointment.phone,
+          appointment.date, appointment.time, appointment.street, appointment.number,
+          appointment.neighborhood, appointment.complement, appointment.reference,
+          appointment.status, appointment.paymentForm, appointment.deliveryFee,
+          appointment.discountType, appointment.discountValue, appointment.discountAmount,
+          appointment.subtotal, appointment.total, appointment.etaMinutes, appointment.notes
+        ]
+      );
+      if (!inserted.rowCount) {
+        const existing = await client.query(
+          "SELECT id, order_number AS \"orderNumber\" FROM appointments WHERE source = 'orders-chatbot-massas' AND external_id = $1",
+          [appointment.externalId]
+        );
+        if (!existing.rowCount) {
+          throw new HttpError(409, "conflict", "Já existe um agendamento com este identificador.");
+        }
+        await client.query("COMMIT");
+        responseData = { id: existing.rows[0].id, orderNumber: existing.rows[0].orderNumber, duplicate: true };
+        status = 200;
+      } else {
+        const counter = await client.query(
+          `INSERT INTO daily_order_counters (order_date, last_number)
+           VALUES (CURRENT_DATE, 1)
+           ON CONFLICT (order_date) DO UPDATE
+             SET last_number = daily_order_counters.last_number + 1
+           RETURNING last_number`
+        );
+        const orderNumber = counter.rows[0].last_number;
+        await client.query("UPDATE appointments SET order_number = $2 WHERE id = $1", [id, orderNumber]);
+        for (const pizza of appointment.pizzas) {
+          await client.query(
+            `INSERT INTO appointment_items
+              (appointment_id, flavor, category, size, quantity, unit_price, menu_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [id, pizza.flavor, pizza.category, pizza.size, pizza.quantity, pizza.unitPrice, pizza.menuId || null]
+          );
+        }
+        await client.query("COMMIT");
+        responseData = { id, orderNumber, duplicate: false };
+      }
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    return sendJson(response, status, responseData);
   }
 
   if (request.method === "GET" && pathname === "/api/v1/cardapio") {
