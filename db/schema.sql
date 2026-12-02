@@ -2,10 +2,9 @@ CREATE TABLE IF NOT EXISTS menu_items (
   id text PRIMARY KEY,
   name varchar(100) NOT NULL,
   category varchar(60) NOT NULL DEFAULT 'Tradicional',
-  prices jsonb NOT NULL,
+  price numeric(12, 2) NOT NULL DEFAULT 0 CHECK (price >= 0),
   available boolean NOT NULL DEFAULT true,
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT menu_prices_are_object CHECK (jsonb_typeof(prices) = 'object')
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS appointments (
@@ -62,7 +61,7 @@ CREATE TABLE IF NOT EXISTS appointment_items (
   appointment_id uuid NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
   flavor varchar(100) NOT NULL,
   category varchar(60) NOT NULL DEFAULT 'Personalizado',
-  size varchar(20) NOT NULL CHECK (size IN ('Broto', 'Média', 'Grande')),
+  size varchar(20) NOT NULL CHECK (size IN ('Broto', 'Média', 'Grande', 'Único')),
   quantity integer NOT NULL CHECK (quantity > 0),
   unit_price numeric(12, 2) NOT NULL CHECK (unit_price >= 0),
   menu_id text

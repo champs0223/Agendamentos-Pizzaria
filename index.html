@@ -66,7 +66,7 @@
     </section>
     <section id="menu-view" class="hidden">
       <section class="toolbar"><div><h2>Cardápio</h2><p class="muted">Gerencie sabores, categorias, preços e disponibilidade.</p></div><div><button class="secondary" id="restore-menu" type="button">Restaurar cardápio inicial</button> <button class="primary" id="new-flavor" type="button">＋ Adicionar sabor</button></div></section>
-      <section class="panel"><div class="table-wrap"><table><thead><tr><th>Categoria</th><th>Sabor</th><th>Broto</th><th>Média</th><th>Grande</th><th>Disponibilidade</th><th>Ações</th></tr></thead><tbody id="menu-list"></tbody></table></div><div id="menu-empty" class="empty hidden">Nenhum sabor cadastrado.</div></section>
+      <section class="panel"><div class="table-wrap"><table><thead><tr><th>Categoria</th><th>Sabor</th><th>Preço</th><th>Disponibilidade</th><th>Ações</th></tr></thead><tbody id="menu-list"></tbody></table></div><div id="menu-empty" class="empty hidden">Nenhum sabor cadastrado.</div></section>
     </section>
   </main>
   <div id="undo-notice" class="undo-notice hidden" role="status"><span>Pedido marcado como entregue.</span><button type="button" class="secondary small-btn" id="undo-delivery">Desfazer</button></div>
@@ -84,7 +84,7 @@
       <section class="form-section"><h3>Endereço de entrega</h3><div class="form-grid"><div class="wide"><label for="street">Rua / avenida *</label><input id="street" maxlength="150"></div><div><label for="number">Número *</label><input id="number" maxlength="20"></div><div><label for="neighborhood">Bairro *</label><input id="neighborhood" maxlength="100"></div><div><label for="complement">Complemento</label><input id="complement" maxlength="100"></div><div><label for="reference">Ponto de referência</label><input id="reference" maxlength="150"></div><span class="field-error wide" id="error-address"></span></div></section>
       <section class="form-section"><div class="panel-title"><h3>Pizzas *</h3></div>
         <div class="menu-search"><label for="pizza-search">Buscar sabor</label><input id="pizza-search" type="search" placeholder="Digite o nome ou categoria do sabor"></div>
-        <div class="order-menu-wrap"><table class="order-menu"><thead><tr><th>Sabor</th><th>Broto</th><th>Média</th><th>Grande</th></tr></thead><tbody id="pizza-menu-list"></tbody></table></div>
+        <div class="order-menu-wrap"><table class="order-menu"><thead><tr><th>Sabor</th><th>Preço</th></tr></thead><tbody id="pizza-menu-list"></tbody></table></div>
         <div id="custom-pizza-list"></div><button class="secondary small-btn" type="button" id="add-custom-pizza">＋ Outro sabor (personalizado)</button>
         <span class="field-error" id="error-pizzas"></span>
         <h4>Itens do pedido</h4><div id="selected-items" class="selected-items"></div>
@@ -100,9 +100,8 @@
   </dialog>
   <dialog id="flavor-dialog"><div class="dialog-head"><h2 id="flavor-title">Adicionar sabor</h2><button class="close-btn" type="button" data-close="flavor-dialog" aria-label="Fechar">×</button></div>
     <form id="flavor-form" class="form-body" novalidate><input id="flavor-id" type="hidden"><div class="form-grid">
-      <div><label for="flavor-name">Sabor *</label><input id="flavor-name" maxlength="100"><span class="field-error" id="error-flavor"></span></div><div><label for="flavor-category">Categoria</label><input id="flavor-category" maxlength="60" list="category-suggestions"><datalist id="category-suggestions"><option>Tradicional</option><option>Especial</option><option>Doce</option></datalist></div>
-      <div><label for="price-broto">Preço broto (R$)</label><input id="price-broto" type="number" min="0" step="0.01"></div><div><label for="price-media">Preço média (R$)</label><input id="price-media" type="number" min="0" step="0.01"></div>
-      <div><label for="price-grande">Preço grande (R$)</label><input id="price-grande" type="number" min="0" step="0.01"></div><div><label class="checkbox-label"><input id="flavor-available" type="checkbox" checked>Disponível para novos pedidos</label></div>
+      <div><label for="flavor-name">Sabor *</label><input id="flavor-name" maxlength="100"><span class="field-error" id="error-flavor"></span></div><div><label for="flavor-category">Categoria</label><input id="flavor-category" maxlength="60" list="category-suggestions"><datalist id="category-suggestions"><option>Tradicional</option><option>Especial</option><option>Doce</option><option>Entrada</option><option>Configuração</option></datalist></div>
+      <div><label for="price-single">Preço (R$)</label><input id="price-single" type="number" min="0" step="0.01"></div><div><label class="checkbox-label"><input id="flavor-available" type="checkbox" checked>Disponível para novos pedidos</label></div>
     </div><div class="form-actions"><button class="secondary" type="button" data-close="flavor-dialog">Cancelar</button><button class="primary" type="submit">Salvar sabor</button></div></form>
   </dialog>
   <div id="print-root" aria-hidden="true"></div><div id="toast" class="hidden" role="status"></div>

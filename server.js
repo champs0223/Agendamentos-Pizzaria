@@ -93,6 +93,31 @@ function allowEventOrigin(request, response) {
   return true;
 }
 
+function allowCatalogOrigin(request, response) {
+  const origin = String(request.headers.origin || "");
+  if (!origin) return true;
+  let normalizedOrigin = "";
+  try {
+    normalizedOrigin = new URL(origin).origin;
+  } catch {
+    normalizedOrigin = "";
+  }
+  const configuredOrigins = String(process.env.CHATBOT_ORIGINS || "")
+    .split(",")
+    .map(value => value.trim())
+    .filter(Boolean);
+  if (!normalizedOrigin || (!sameOrigin(request) && !configuredOrigins.includes(normalizedOrigin))) {
+    sendJson(response, 403, { error: { code: "origin_denied", message: "Origem do chatbot não autorizada." } });
+    return false;
+  }
+  response.setHeader("access-control-allow-origin", normalizedOrigin);
+  response.setHeader("vary", "Origin");
+  response.setHeader("access-control-allow-methods", "GET, OPTIONS");
+  response.setHeader("access-control-allow-headers", "Content-Type");
+  response.setHeader("access-control-max-age", "600");
+  return true;
+}
+
 function withinEventRateLimit(request) {
   const now = Date.now();
   const key = request.socket.remoteAddress || "unknown";
@@ -285,9 +310,17 @@ async function handleApi(request, response, url) {
     return sendJson(response, status, responseData);
   }
 
+  if (pathname === "/api/v1/cardapio" && request.method === "OPTIONS") {
+    if (!allowCatalogOrigin(request, response)) return;
+    response.writeHead(204);
+    response.end();
+    return;
+  }
+
   if (request.method === "GET" && pathname === "/api/v1/cardapio") {
+    if (!allowCatalogOrigin(request, response)) return;
     const result = await pool.query(
-      "SELECT id, name, category, prices, available FROM menu_items WHERE available = true ORDER BY category, name"
+      "SELECT id, name, category, price, available FROM menu_items WHERE available = true ORDER BY category, name"
     );
     return sendJson(response, 200, { items: result.rows });
   }
@@ -633,7 +666,7 @@ async function handleApi(request, response, url) {
 
   if (request.method === "GET" && pathname === "/api/v1/admin/cardapio") {
     const result = await pool.query(
-      "SELECT id, name, category, prices, available FROM menu_items ORDER BY category, name"
+      "SELECT id, name, category, price, available FROM menu_items ORDER BY category, name"
     );
     return sendJson(response, 200, { items: result.rows });
   }
@@ -653,9 +686,9 @@ async function handleApi(request, response, url) {
       await client.query("DELETE FROM menu_items");
       for (const item of items) {
         await client.query(
-          `INSERT INTO menu_items (id, name, category, prices, available)
+          `INSERT INTO menu_items (id, name, category, price, available)
            VALUES ($1, $2, $3, $4, $5)`,
-          [item.id, item.name, item.category, JSON.stringify(item.prices), item.available]
+          [item.id, item.name, item.category, item.price, item.available]
         );
       }
       await client.query("COMMIT");

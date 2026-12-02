@@ -101,12 +101,13 @@ test("rejects event requests with incomplete contact or guest data", () => {
   assert.throws(() => normalizeAppointment({ ...appointmentPayload, pizzas: [] }), InputError);
 });
 
-test("validates feedback ratings and menu price structures", () => {
+test("validates feedback ratings and menu price", () => {
   assert.equal(normalizeFeedback({ externalId: "feedback-1", rating: 5 }).rating, 5);
   assert.throws(() => normalizeFeedback({ externalId: "feedback-2", rating: 6 }), InputError);
-  assert.deepEqual(normalizeMenu({
+  assert.equal(normalizeMenu({
     id: "flavor-1",
-    name: "Mussarela",
-    prices: { Broto: 20, "Média": 35, Grande: 50 }
-  }).prices, { Broto: 20, "Média": 35, Grande: 50 });
+    name: "Muçarela",
+    price: 50
+  }).price, 50);
+  assert.throws(() => normalizeMenu({ id: "flavor-2", name: "Teste", price: -1 }), InputError);
 });

@@ -2,14 +2,34 @@
 (function (window) {
   const App = window.App = window.App || {};
   const initialRows = [
-    ["Tradicional", "Mussarela", 28, 45, 58], ["Tradicional", "Calabresa", 30, 48, 62],
-    ["Tradicional", "Portuguesa", 32, 52, 66], ["Tradicional", "Marguerita", 32, 50, 64],
-    ["Tradicional", "Napolitana", 30, 48, 62], ["Tradicional", "Frango com Catupiry", 34, 54, 68],
-    ["Tradicional", "Atum", 34, 54, 68], ["Tradicional", "Quatro Queijos", 36, 56, 72],
-    ["Especial", "Bacon", 36, 58, 74], ["Especial", "Lombo Canadense", 36, 56, 72],
-    ["Especial", "Pepperoni", 38, 60, 76], ["Especial", "Carne Seca com Catupiry", 40, 62, 80],
-    ["Especial", "Camarão", 48, 72, 92], ["Doce", "Chocolate", 32, 50, 64],
-    ["Doce", "Banana com Canela", 30, 48, 60], ["Doce", "Romeu e Julieta", 34, 52, 66]
+    ["Tradicional", "Muçarela", 58], ["Tradicional", "Calabresa", 62],
+    ["Tradicional", "Portuguesa", 66], ["Tradicional", "Marguerita", 64],
+    ["Tradicional", "Napolitana", 62], ["Tradicional", "Frango com Catupiry", 68],
+    ["Tradicional", "Atum", 68], ["Tradicional", "Abobrinha", 0],
+    ["Tradicional", "Alho", 0], ["Tradicional", "Alho poró", 0],
+    ["Tradicional", "Americana", 0], ["Tradicional", "Baiana", 0],
+    ["Tradicional", "Bauru", 0], ["Tradicional", "Caipira", 0],
+    ["Tradicional", "Calabresa com cebola", 0], ["Tradicional", "Milho", 0],
+    ["Tradicional", "Mista", 0], ["Tradicional", "Palmito", 0],
+    ["Tradicional", "Palmito catupiry", 0], ["Tradicional", "Vegetariana", 0],
+    ["Especial", "Bacon", 74], ["Especial", "Caprese", 0],
+    ["Especial", "Lombo catupiry", 0], ["Especial", "Peito de peru com catupiry", 0],
+    ["Especial", "Rúcula com tomate seco", 0], ["Especial", "Três queijos", 0],
+    ["Doce", "Banana", 0], ["Doce", "Banana nevada", 0],
+    ["Doce", "Maçã verde", 0], ["Doce", "Morango", 0],
+    ["Doce", "Uva verde", 0],
+    ["Entrada", "Crostini alecrim", 0], ["Entrada", "Crostini gergelim com toque de limão", 0],
+    ["Entrada", "Crostini lemon pepper", 0], ["Entrada", "Crostini parmesão", 0],
+    ["Entrada", "Sottiletto abobrinha", 0], ["Entrada", "Sottiletto alecrim", 0],
+    ["Entrada", "Sottiletto mortadela", 0], ["Entrada", "Sottiletto rúcula", 0],
+    ["Entrada", "Sottiletto três queijos", 0]
+  ];
+  const configRows = [
+    ["config-event-age11", "Evento — 11+ anos (por pessoa)", "Configuração", 79],
+    ["config-event-age6-10", "Evento — 6 a 10 anos (por pessoa)", "Configuração", 56],
+    ["config-event-age0-5", "Evento — 0 a 5 anos (por pessoa)", "Configuração", 0],
+    ["config-event-minimum", "Evento — saída mínima", "Configuração", 948],
+    ["config-supply-unit", "Fornecimento — preço por unidade", "Configuração", 48]
   ];
   let items = [];
 
@@ -19,11 +39,7 @@
       id: String(item.id || App.Utils.makeId()),
       category: String(item.category || "Tradicional"),
       name: String(item.name || ""),
-      prices: {
-        Broto: Number(item.prices?.Broto) || 0,
-        "Média": Number(item.prices?.["Média"]) || 0,
-        Grande: Number(item.prices?.Grande) || 0
-      },
+      price: Math.max(0, Number(item.price) || 0),
       available: item.available !== false
     };
   }
@@ -32,16 +48,19 @@
     normalize,
     init(saved = []) {
       items = Array.isArray(saved)
-        ? saved.filter(item => item && item.id && item.prices).map(normalize)
+        ? saved.filter(item => item && item.id).map(normalize)
         : [];
     },
     // Cria os itens padrão com identificadores novos.
     initial() {
-      return initialRows.map(([category, name, broto, media, grande]) => ({
-        id: App.Utils.makeId(), category, name,
-        prices: { Broto: broto, "Média": media, Grande: grande },
-        available: true
-      }));
+      return [
+        ...initialRows.map(([category, name, price]) => ({
+          id: App.Utils.makeId(), category, name, price, available: true
+        })),
+        ...configRows.map(([id, name, category, price]) => ({
+          id, category, name, price, available: true
+        }))
+      ];
     },
     // Retorna uma cópia dos sabores cadastrados.
     getAll() { return [...items]; },

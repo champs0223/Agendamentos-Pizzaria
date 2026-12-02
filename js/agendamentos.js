@@ -23,7 +23,7 @@
       pizzas: item.pizzas.map(pizza => ({
         flavor: String(pizza.flavor || ""),
         category: String(pizza.category || "Personalizado"),
-        size: String(pizza.size || ""),
+        size: String(pizza.size || "Único"),
         quantity: Number(pizza.quantity) || 0,
         unitPrice: Number(pizza.unitPrice) || 0,
         menuId: pizza.menuId || ""
@@ -127,10 +127,10 @@
       else if (!App.Utils.timeValid(item.time)) errors.time = "Horário inválido. Use 00:00 a 23:59.";
       const eventBooking = item.type === "buffet" && item.eventDetails?.type === "evento";
       if ((!item.pizzas.length && !eventBooking) || item.pizzas.some(pizza =>
-        !pizza.flavor || !["Broto", "Média", "Grande"].includes(pizza.size) ||
+        !pizza.flavor || !["Broto", "Média", "Grande", "Único"].includes(pizza.size) ||
         !Number.isInteger(pizza.quantity) || pizza.quantity < 1 ||
         !Number.isFinite(pizza.unitPrice) || pizza.unitPrice < 0
-      )) errors.pizzas = "Preencha sabor, tamanho, quantidade maior que zero e preço de cada item.";
+      )) errors.pizzas = "Preencha sabor, quantidade maior que zero e preço de cada item.";
       if (item.type === "buffet" && item.people !== "" && (!Number.isInteger(item.people) || item.people < 1)) {
         errors.people = "Informe uma quantidade inteira maior que zero.";
       }

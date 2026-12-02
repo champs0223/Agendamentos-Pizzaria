@@ -19,8 +19,8 @@
           <p><strong>Convidados:</strong> 11+ anos: ${item.eventDetails.age11Plus}; 6 a 10: ${item.eventDetails.age6To10}; 0 a 5: ${item.eventDetails.age0To5}</p>
           <p><strong>Alergias/restrições:</strong> ${utils.escape(item.eventDetails.allergies || "Nenhuma")}</p>
           <p><strong>Sabores:</strong> ${utils.escape(item.eventDetails.flavors.length ? item.eventDetails.flavors.join(", ") : "A combinar com o Chef")}</p>`
-        : `<h2>Pizzas</h2><table><thead><tr><th>Sabor</th><th>Tamanho</th><th>Quantidade</th><th>Preço unitário</th><th>Subtotal</th></tr></thead>
-        <tbody>${item.pizzas.map(pizza => `<tr><td>${utils.escape(pizza.flavor)}</td><td>${utils.escape(pizza.size)}</td><td>${utils.escape(pizza.quantity)}</td><td>${utils.money(pizza.unitPrice)}</td><td>${utils.money(utils.itemTotal(pizza))}</td></tr>`).join("")}</tbody></table>`;
+        : `<h2>Pizzas</h2><table><thead><tr><th>Sabor</th><th>Quantidade</th><th>Preço unitário</th><th>Subtotal</th></tr></thead>
+        <tbody>${item.pizzas.map(pizza => `<tr><td>${utils.escape(pizza.flavor)}</td><td>${utils.escape(pizza.quantity)}</td><td>${utils.money(pizza.unitPrice)}</td><td>${utils.money(utils.itemTotal(pizza))}</td></tr>`).join("")}</tbody></table>`;
       const total = eventBooking && item.eventDetails.estimatedTotal == null
         ? "A combinar"
         : utils.money(item.total);

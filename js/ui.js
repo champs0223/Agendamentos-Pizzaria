@@ -3,7 +3,6 @@
   const App = window.App = window.App || {};
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-  const sizes = ["Broto", "Média", "Grande"];
   let editingId = null;
   let activeType = "massas";
   let activeTab = "kitchen";
@@ -13,39 +12,37 @@
   let undoTimer = null;
   let undoItem = null;
 
-  function selectedPizza(menuId, size) {
-    return pizzaSelections.find(pizza => pizza.menuId === menuId && pizza.size === size);
+  function selectedPizza(menuId) {
+    return pizzaSelections.find(pizza => pizza.menuId === menuId);
   }
 
   function renderPizzaMenu() {
     const query = $("#pizza-search").value.trim().toLocaleLowerCase("pt-BR");
     const available = App.Cardapio.getAll().filter(item => item.available &&
+      item.category !== "Configuração" &&
       `${item.name} ${item.category}`.toLocaleLowerCase("pt-BR").includes(query)
     ).sort((a, b) => a.category.localeCompare(b.category, "pt-BR") || a.name.localeCompare(b.name, "pt-BR"));
     let category = "";
     $("#pizza-menu-list").innerHTML = available.map(item => {
       const heading = item.category !== category
-        ? `<tr class="category-row"><th colspan="4">${App.Utils.escape(item.category)}</th></tr>`
+        ? `<tr class="category-row"><th colspan="2">${App.Utils.escape(item.category)}</th></tr>`
         : "";
       category = item.category;
-      const cells = sizes.map(size => {
-        const selected = selectedPizza(item.id, size);
-        const quantity = selected ? selected.quantity : 0;
-        return `<td><div class="pizza-size-choice"><span class="size-name">${size}</span><span class="pizza-price-label">${App.Utils.money(item.prices[size])}</span>
-          <div class="quantity-control"><button type="button" class="quantity-button" data-quantity-step="-1" data-menu-id="${App.Utils.escape(item.id)}" data-size="${size}" aria-label="Diminuir ${App.Utils.escape(item.name)} ${size}">−</button>
-          <input type="number" min="0" step="1" inputmode="numeric" value="${quantity}" data-menu-quantity data-menu-id="${App.Utils.escape(item.id)}" data-size="${size}" aria-label="Quantidade de ${App.Utils.escape(item.name)} ${size}">
-          <button type="button" class="quantity-button" data-quantity-step="1" data-menu-id="${App.Utils.escape(item.id)}" data-size="${size}" aria-label="Aumentar ${App.Utils.escape(item.name)} ${size}">+</button></div></div></td>`;
-      }).join("");
-      const active = sizes.some(size => (selectedPizza(item.id, size)?.quantity || 0) > 0);
-      return `${heading}<tr class="flavor-row ${active ? "selected-flavor" : ""}"><th>${App.Utils.escape(item.name)}</th>${cells}</tr>`;
-    }).join("") || '<tr><td colspan="4" class="muted">Nenhum sabor disponível encontrado.</td></tr>';
+      const selected = selectedPizza(item.id);
+      const quantity = selected ? selected.quantity : 0;
+      const cell = `<td><div class="pizza-size-choice"><span class="pizza-price-label">${App.Utils.money(item.price)}</span>
+        <div class="quantity-control"><button type="button" class="quantity-button" data-quantity-step="-1" data-menu-id="${App.Utils.escape(item.id)}" aria-label="Diminuir ${App.Utils.escape(item.name)}">−</button>
+        <input type="number" min="0" step="1" inputmode="numeric" value="${quantity}" data-menu-quantity data-menu-id="${App.Utils.escape(item.id)}" aria-label="Quantidade de ${App.Utils.escape(item.name)}">
+        <button type="button" class="quantity-button" data-quantity-step="1" data-menu-id="${App.Utils.escape(item.id)}" aria-label="Aumentar ${App.Utils.escape(item.name)}">+</button></div></div></td>`;
+      const active = quantity > 0;
+      return `${heading}<tr class="flavor-row ${active ? "selected-flavor" : ""}"><th>${App.Utils.escape(item.name)}</th>${cell}</tr>`;
+    }).join("") || '<tr><td colspan="2" class="muted">Nenhum sabor disponível encontrado.</td></tr>';
   }
 
   function addCustomPizza(pizza = {}) {
     customSelections.push({
       key: App.Utils.makeId(),
       flavor: pizza.flavor || "",
-      size: pizza.size || "",
       quantity: Number(pizza.quantity) || 0,
       unitPrice: Number(pizza.unitPrice) || 0
     });
@@ -56,7 +53,6 @@
   function renderCustomPizzas() {
     $("#custom-pizza-list").innerHTML = customSelections.map(pizza => `<div class="custom-pizza-row" data-custom-key="${App.Utils.escape(pizza.key)}">
       <label>Outro sabor (personalizado)<input type="text" maxlength="100" placeholder="Nome do sabor" data-custom-field="flavor" value="${App.Utils.escape(pizza.flavor)}"></label>
-      <label>Tamanho<select data-custom-field="size"><option value="">Tamanho</option>${sizes.map(size => `<option ${pizza.size === size ? "selected" : ""}>${size}</option>`).join("")}</select></label>
       <label>Preço unitário (R$)<input type="number" min="0" step="0.01" inputmode="decimal" data-custom-field="unitPrice" value="${pizza.unitPrice || ""}"></label>
       <label>Quantidade<input type="number" min="0" step="1" inputmode="numeric" data-custom-field="quantity" value="${pizza.quantity}"></label>
       <button type="button" class="danger small-btn" data-remove-custom="${App.Utils.escape(pizza.key)}">Remover</button>
@@ -64,9 +60,10 @@
   }
 
   function pizzasFromForm() {
-    const menuPizzas = pizzaSelections.filter(pizza => pizza.quantity > 0).map(pizza => ({ ...pizza }));
-    const customPizzas = customSelections.filter(pizza => pizza.quantity > 0 || pizza.flavor || pizza.size).map(pizza => ({
-      flavor: pizza.flavor.trim(), category: "Personalizado", menuId: "", size: pizza.size,
+    const menuPizzas = pizzaSelections.filter(pizza => pizza.quantity > 0)
+      .map(pizza => ({ ...pizza, size: "Único" }));
+    const customPizzas = customSelections.filter(pizza => pizza.quantity > 0 || pizza.flavor).map(pizza => ({
+      flavor: pizza.flavor.trim(), category: "Personalizado", menuId: "", size: "Único",
       quantity: pizza.quantity, unitPrice: pizza.unitPrice
     }));
     return [...menuPizzas, ...customPizzas];
@@ -90,7 +87,7 @@
     $("#pizza-count").textContent = String(pizzas.reduce((sum, pizza) => sum + (Number(pizza.quantity) || 0), 0));
     $("#items-total").textContent = App.Utils.money(subtotal);
     $("#selected-items").innerHTML = pizzas.length ? `<ul>${pizzas.map(pizza =>
-      `<li>${App.Utils.escape(pizza.quantity)}x ${App.Utils.escape(pizza.flavor)} ${App.Utils.escape(pizza.size)} — ${App.Utils.money(App.Utils.itemTotal(pizza))}</li>`
+      `<li>${App.Utils.escape(pizza.quantity)}x ${App.Utils.escape(pizza.flavor)} — ${App.Utils.money(App.Utils.itemTotal(pizza))}</li>`
     ).join("")}</ul>` : '<p class="muted">Nenhum item selecionado.</p>';
   }
 
@@ -151,7 +148,7 @@
         entry.name === pizza.flavor && entry.category === pizza.category
       );
       if (menuItem) {
-        const existing = selectedPizza(menuItem.id, pizza.size);
+        const existing = selectedPizza(menuItem.id);
         if (existing) {
           const previousQuantity = Number(existing.quantity) || 0;
           const addedQuantity = Number(pizza.quantity) || 0;
@@ -271,7 +268,7 @@
   }
 
   function pizzaDescription(pizza) {
-    return `${App.Utils.escape(pizza.flavor)} — ${App.Utils.escape(pizza.size)} × ${App.Utils.escape(pizza.quantity)} · ${App.Utils.money(App.Utils.itemTotal(pizza))} (${App.Utils.money(pizza.unitPrice)} cada)`;
+    return `${App.Utils.escape(pizza.flavor)} × ${App.Utils.escape(pizza.quantity)} · ${App.Utils.money(App.Utils.itemTotal(pizza))} (${App.Utils.money(pizza.unitPrice)} cada)`;
   }
 
   function compactItems(item) {
@@ -281,7 +278,7 @@
         : "Sabores do Chef";
       return `Evento · ${item.people} convidados · ${flavors}`;
     }
-    return item.pizzas.map(pizza => `${pizza.quantity}x ${pizza.flavor} ${pizza.size}`).join(", ");
+    return item.pizzas.map(pizza => `${pizza.quantity}x ${pizza.flavor}`).join(", ");
   }
 
   async function advanceStatus(item) {
@@ -359,15 +356,14 @@
     const production = new Map();
     actionable.filter(item => item.date === today)
       .forEach(item => item.pizzas.forEach(pizza => {
-        const key = `${pizza.flavor}|${pizza.size}`;
+        const key = pizza.flavor;
         production.set(key, (production.get(key) || 0) + (Number(pizza.quantity) || 0));
       }));
     const count = [...production.values()].reduce((sum, quantity) => sum + quantity, 0);
     $("#production-count").textContent = `${count} ${count === 1 ? "pizza" : "pizzas"}`;
     $("#production-flavors").innerHTML = production.size
-      ? `<ul>${[...production.entries()].map(([key, quantity]) => {
-        const [flavor, size] = key.split("|");
-        return `<li>${App.Utils.escape(flavor)} (${App.Utils.escape(size)}): <strong>${quantity}</strong></li>`;
+      ? `<ul>${[...production.entries()].map(([flavor, quantity]) => {
+        return `<li>${App.Utils.escape(flavor)}: <strong>${quantity}</strong></li>`;
       }).join("")}</ul>`
       : '<p class="muted">Nenhum item pendente para hoje.</p>';
     $("#today-orders-count").textContent = String(dayOrders.length);
@@ -478,7 +474,7 @@
     $("#summary-content").innerHTML = `<div><h3>Produção — ${dateISO ? App.Utils.displayDate(dateISO) : "data inválida"}</h3>
       <p><strong>Total de pizzas:</strong> ${summary.pizzaCount}</p><p><strong>Faturamento buffets:</strong> ${App.Utils.money(summary.buffetRevenue)}</p>
       <p><strong>Faturamento de massas:</strong> ${App.Utils.money(summary.massasRevenue)}</p><p><strong>Total geral:</strong> ${App.Utils.money(summary.revenue)}</p><p><strong>Sinais recebidos:</strong> ${App.Utils.money(summary.received)}</p>
-      ${summary.flavors.length ? `<ul>${summary.flavors.map(item => `<li>${App.Utils.escape(item.flavor)} (${App.Utils.escape(item.size)}): <strong>${item.quantity}</strong></li>`).join("")}</ul>` : '<p class="muted">Nenhuma pizza para esta data.</p>'}
+      ${summary.flavors.length ? `<ul>${summary.flavors.map(item => `<li>${App.Utils.escape(item.flavor)}: <strong>${item.quantity}</strong></li>`).join("")}</ul>` : '<p class="muted">Nenhuma pizza para esta data.</p>'}
       </div><div><h3>Buffets — por horário</h3>${buffets.length ? `<ol>${buffets.map(item => `<li><strong>${App.Utils.escape(item.time)}</strong> — ${delivery(item).replace(/^<li>|<\/li>$/g, "")}</li>`).join("")}</ol>` : '<p class="muted">Nenhum buffet para esta data.</p>'}
       <h3>Massas para pizzarias — por horário</h3>${massas.length ? `<ol>${massas.map(item => `<li><strong>${App.Utils.escape(item.time)}</strong> — ${delivery(item).replace(/^<li>|<\/li>$/g, "")}</li>`).join("")}</ol>` : '<p class="muted">Nenhum agendamento de massas para esta data.</p>'}</div>`;
   }
@@ -489,7 +485,7 @@
     );
     $("#menu-list").innerHTML = menu.map(item => `<tr class="${item.available ? "" : "unavailable"}">
       <td>${App.Utils.escape(item.category)}</td><td>${App.Utils.escape(item.name)}</td>
-      <td>${App.Utils.money(item.prices.Broto)}</td><td>${App.Utils.money(item.prices["Média"])}</td><td>${App.Utils.money(item.prices.Grande)}</td>
+      <td>${App.Utils.money(item.price)}</td>
       <td>${item.available ? "Disponível" : "Indisponível"}</td><td><div class="menu-actions">
       <button class="secondary small-btn" type="button" data-menu-edit="${App.Utils.escape(item.id)}">Editar</button>
       <button class="secondary small-btn" type="button" data-menu-toggle="${App.Utils.escape(item.id)}">${item.available ? "Indisponibilizar" : "Disponibilizar"}</button>
@@ -504,9 +500,7 @@
     $("#flavor-title").textContent = item ? "Editar sabor" : "Adicionar sabor";
     $("#flavor-name").value = item?.name || "";
     $("#flavor-category").value = item?.category || "Tradicional";
-    $("#price-broto").value = item?.prices.Broto ?? "";
-    $("#price-media").value = item?.prices["Média"] ?? "";
-    $("#price-grande").value = item?.prices.Grande ?? "";
+    $("#price-single").value = item?.price ?? "";
     $("#flavor-available").checked = item?.available !== false;
     $("#flavor-dialog").showModal();
   }
@@ -522,11 +516,7 @@
       id: $("#flavor-id").value || App.Utils.makeId(),
       name,
       category: $("#flavor-category").value.trim() || "Tradicional",
-      prices: {
-        Broto: Math.max(0, Number($("#price-broto").value) || 0),
-        "Média": Math.max(0, Number($("#price-media").value) || 0),
-        Grande: Math.max(0, Number($("#price-grande").value) || 0)
-      },
+      price: Math.max(0, Number($("#price-single").value) || 0),
       available: $("#flavor-available").checked
     };
     if (!await App.Cardapio.save(item)) return;
@@ -630,14 +620,14 @@
       const button = event.target.closest("[data-quantity-step]");
       if (!button) return;
       const menuItem = App.Cardapio.find(button.dataset.menuId);
-      const keySize = button.dataset.size;
-      let pizza = selectedPizza(menuItem.id, keySize);
+      if (!menuItem) return;
+      let pizza = selectedPizza(menuItem.id);
       if (!pizza) {
-        pizza = { flavor: menuItem.name, category: menuItem.category, menuId: menuItem.id, size: keySize, quantity: 0, unitPrice: Number(menuItem.prices[keySize]) || 0 };
+        pizza = { flavor: menuItem.name, category: menuItem.category, menuId: menuItem.id, size: "Único", quantity: 0, unitPrice: Number(menuItem.price) || 0 };
         pizzaSelections.push(pizza);
       }
       pizza.quantity = Math.max(0, pizza.quantity + Number(button.dataset.quantityStep));
-      const input = $(`[data-menu-quantity][data-menu-id="${CSS.escape(menuItem.id)}"][data-size="${keySize}"]`, $("#pizza-menu-list"));
+      const input = $(`[data-menu-quantity][data-menu-id="${CSS.escape(menuItem.id)}"]`, $("#pizza-menu-list"));
       if (input) input.value = pizza.quantity;
       renderPizzaMenu();
       updateOrderTotals();
@@ -646,10 +636,9 @@
       if (!event.target.matches("[data-menu-quantity]")) return;
       const menuItem = App.Cardapio.find(event.target.dataset.menuId);
       if (!menuItem) return;
-      const size = event.target.dataset.size;
-      let pizza = selectedPizza(menuItem.id, size);
+      let pizza = selectedPizza(menuItem.id);
       if (!pizza) {
-        pizza = { flavor: menuItem.name, category: menuItem.category, menuId: menuItem.id, size, quantity: 0, unitPrice: Number(menuItem.prices[size]) || 0 };
+        pizza = { flavor: menuItem.name, category: menuItem.category, menuId: menuItem.id, size: "Único", quantity: 0, unitPrice: Number(menuItem.price) || 0 };
         pizzaSelections.push(pizza);
       }
       pizza.quantity = Math.max(0, Math.floor(Number(event.target.value) || 0));
@@ -658,7 +647,7 @@
     });
     $("#pizza-menu-list").addEventListener("change", event => {
       if (!event.target.matches("[data-menu-quantity]")) return;
-      const pizza = selectedPizza(event.target.dataset.menuId, event.target.dataset.size);
+      const pizza = selectedPizza(event.target.dataset.menuId);
       if (pizza) event.target.value = String(pizza.quantity);
     });
     $("#customer-phone").addEventListener("input", event => { event.target.value = App.Utils.maskPhone(event.target.value); });

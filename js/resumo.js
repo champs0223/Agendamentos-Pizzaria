@@ -12,7 +12,7 @@
       ));
       const flavors = new Map();
       daily.forEach(item => item.pizzas.forEach(pizza => {
-        const key = `${pizza.flavor}|${pizza.size}`;
+        const key = pizza.flavor;
         flavors.set(key, (flavors.get(key) || 0) + (Number(pizza.quantity) || 0));
       }));
       return {
@@ -20,10 +20,7 @@
         deliveries: daily,
         buffetRevenue: daily.filter(item => item.type === "buffet").reduce((sum, item) => sum + (Number(item.total) || 0), 0),
         massasRevenue: daily.filter(item => item.type === "massas").reduce((sum, item) => sum + (Number(item.total) || 0), 0),
-        flavors: [...flavors.entries()].map(([key, quantity]) => {
-          const [flavor, size] = key.split("|");
-          return { flavor, size, quantity };
-        }),
+        flavors: [...flavors.entries()].map(([flavor, quantity]) => ({ flavor, quantity })),
         pizzaCount: [...flavors.values()].reduce((sum, quantity) => sum + quantity, 0),
         revenue: daily.reduce((sum, item) => sum + (Number(item.total) || 0), 0),
         received: daily.reduce((sum, item) => sum + (Number(item.deposit) || 0), 0)
