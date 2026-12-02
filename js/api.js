@@ -37,10 +37,9 @@
   }
 
   async function loadPanel() {
-    let [appointments, menu, satisfaction] = await Promise.all([
+    let [appointments, menu] = await Promise.all([
       request("/admin/agendamentos"),
-      request("/admin/cardapio"),
-      request("/admin/satisfacao")
+      request("/admin/cardapio")
     ]);
 
     if (!menu.items.length) {
@@ -51,28 +50,18 @@
     }
 
     const legacyAppointments = legacyValue(App.Storage.keys.appointments);
-    const legacyFeedback = legacyValue("mascavo-satisfacao-v1");
     if (!appointments.items.length &&
-        ((Array.isArray(legacyAppointments) && legacyAppointments.length) ||
-         (Array.isArray(legacyFeedback) && legacyFeedback.length))) {
+        Array.isArray(legacyAppointments) && legacyAppointments.length) {
       await request("/admin/migrar-dados-locais", {
         method: "POST",
-        body: {
-          appointments: Array.isArray(legacyAppointments) ? legacyAppointments : [],
-          feedback: Array.isArray(legacyFeedback) ? legacyFeedback : []
-        }
+        body: { appointments: legacyAppointments, feedback: [] }
       });
       localStorage.removeItem(App.Storage.keys.appointments);
-      localStorage.removeItem("mascavo-satisfacao-v1");
-      [appointments, satisfaction] = await Promise.all([
-        request("/admin/agendamentos"),
-        request("/admin/satisfacao")
-      ]);
+      [appointments] = await Promise.all([request("/admin/agendamentos")]);
     }
 
     App.Cardapio.init(menu.items);
     App.Agendamentos.init(appointments.items);
-    App.Satisfacao.init(satisfaction);
     if (!uiInitialized) {
       App.UI.init();
       uiInitialized = true;
@@ -89,12 +78,8 @@
 
   async function refresh() {
     try {
-      const [appointments, satisfaction] = await Promise.all([
-        request("/admin/agendamentos"),
-        request("/admin/satisfacao")
-      ]);
+      const [appointments] = await Promise.all([request("/admin/agendamentos")]);
       App.Agendamentos.init(appointments.items);
-      App.Satisfacao.init(satisfaction);
       App.UI.renderAll();
     } catch (error) {
       console.error("Falha ao atualizar dados do painel.", error);

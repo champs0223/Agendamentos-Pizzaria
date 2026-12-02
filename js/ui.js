@@ -497,87 +497,6 @@
     $("#menu-empty").classList.toggle("hidden", menu.length > 0);
   }
 
-  function renderRatingTrend(months) {
-    const left = 54;
-    const top = 22;
-    const bottom = 174;
-    const step = 92;
-    const x = index => left + index * step;
-    const y = rating => bottom - ((rating - 1) / 4) * (bottom - top);
-    const segments = [];
-    let segment = [];
-    months.forEach((month, index) => {
-      if (month.average === null) {
-        if (segment.length) segments.push(segment);
-        segment = [];
-        return;
-      }
-      segment.push(`${x(index)},${y(month.average)}`);
-    });
-    if (segment.length) segments.push(segment);
-    const grid = [1, 2, 3, 4, 5].map(rating =>
-      `<line x1="${left}" y1="${y(rating)}" x2="570" y2="${y(rating)}" class="chart-gridline"/><text x="38" y="${y(rating) + 4}" class="chart-axis-label">${rating}</text>`
-    ).join("");
-    const lines = segments.filter(points => points.length > 1)
-      .map(points => `<polyline points="${points.join(" ")}" class="chart-line"/>`).join("");
-    const dots = months.map((month, index) => month.average === null ? "" :
-      `<circle cx="${x(index)}" cy="${y(month.average)}" r="4.5" class="chart-dot"><title>${month.label}: ${month.average.toFixed(1)} de 5</title></circle>`
-    ).join("");
-    const labels = months.map((month, index) =>
-      `<text x="${x(index)}" y="202" text-anchor="middle" class="chart-axis-label">${month.label}</text>`
-    ).join("");
-    const hasData = months.some(month => month.average !== null);
-    return `<svg viewBox="0 0 600 220" role="img" aria-label="Evolução mensal da nota média, de 1 a 5">${grid}${lines}${dots}${labels}${hasData ? "" : '<text x="312" y="105" text-anchor="middle" class="chart-empty-label">Aguardando avaliações reais</text>'}</svg>`;
-  }
-
-  function renderRatingVolume(months) {
-    const left = 54;
-    const bottom = 174;
-    const chartTop = 34;
-    const step = 92;
-    const max = Math.max(1, ...months.map(month => month.count));
-    const bars = months.map((month, index) => {
-      const height = month.count / max * (bottom - chartTop);
-      const center = left + index * step;
-      return `<rect x="${center - 17}" y="${bottom - height}" width="34" height="${height}" rx="5" class="chart-bar"><title>${month.label}: ${month.count} avaliações</title></rect><text x="${center}" y="202" text-anchor="middle" class="chart-axis-label">${month.label}</text><text x="${center}" y="${Math.max(chartTop - 7, bottom - height - 7)}" text-anchor="middle" class="chart-value-label">${month.count}</text>`;
-    }).join("");
-    const maxLabel = Math.max(1, ...months.map(month => month.count));
-    const hasData = months.some(month => month.count > 0);
-    return `<svg viewBox="0 0 600 220" role="img" aria-label="Volume mensal de avaliações nos últimos seis meses"><line x1="${left - 10}" y1="${chartTop}" x2="${left - 10}" y2="${bottom}" class="chart-gridline"/><line x1="${left - 10}" y1="${bottom}" x2="570" y2="${bottom}" class="chart-gridline"/><text x="34" y="${chartTop + 4}" class="chart-axis-label">${maxLabel}</text><text x="42" y="${bottom + 4}" class="chart-axis-label">0</text>${bars}${hasData ? "" : '<text x="312" y="105" text-anchor="middle" class="chart-empty-label">Aguardando avaliações reais</text>'}</svg>`;
-  }
-
-  function renderSatisfaction() {
-    const feedback = App.Satisfacao.getAll().sort((a, b) =>
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    const summary = App.Satisfacao.getSummary();
-    const count = summary.count;
-    $("#satisfaction-average").textContent = summary.average == null ? "—" : summary.average.toFixed(1).replace(".", ",");
-    $("#satisfaction-count").textContent = String(count);
-    $("#satisfaction-positive").textContent = summary.positivePercent == null ? "—" : `${summary.positivePercent}%`;
-    $("#satisfaction-integration-note").classList.toggle("hidden", count > 0);
-    $("#satisfaction-distribution").innerHTML = [5, 4, 3, 2, 1].map(rating => {
-      const votes = Number(summary.distribution.find(item => Number(item.rating) === rating)?.count) || 0;
-      const width = count ? Math.round(votes / count * 100) : 0;
-      return `<div class="rating-row"><span>${rating} <span aria-hidden="true">★</span></span><div class="rating-track"><span style="width:${width}%"></span></div><strong>${votes}</strong></div>`;
-    }).join("") + (count ? "" : '<p class="chart-empty">As avaliações reais aparecerão após a integração.</p>');
-    const months = summary.monthly.map(month => ({
-      key: month.month,
-      label: new Date(`${month.month}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "short" }),
-      count: Number(month.count) || 0,
-      average: month.average == null ? null : Number(month.average)
-    }));
-    $("#satisfaction-trend").innerHTML = renderRatingTrend(months);
-    $("#satisfaction-volume").innerHTML = renderRatingVolume(months);
-    $("#satisfaction-list").innerHTML = feedback.length
-      ? feedback.slice(0, 8).map(item => {
-        const date = new Date(item.createdAt);
-        const dateLabel = Number.isFinite(date.getTime()) ? date.toLocaleDateString("pt-BR") : "Data não informada";
-        return `<article class="feedback-card"><div class="feedback-head"><strong>${App.Utils.escape(item.customerName || "Cliente")}</strong><span class="feedback-rating">${"★".repeat(item.rating)}${"☆".repeat(5 - item.rating)}</span></div><p>${App.Utils.escape(item.comment || "Sem comentário.")}</p><small>${dateLabel} · ${App.Utils.escape(item.source)}</small></article>`;
-      }).join("")
-      : '<div class="empty">Nenhum comentário recebido ainda.</div>';
-  }
-
   function openFlavorForm(item = null) {
     $("#flavor-form").reset();
     $("#error-flavor").textContent = "";
@@ -636,14 +555,12 @@
     renderKitchen();
     renderAppointments();
     renderSummary();
-    renderSatisfaction();
   }
 
   function switchTab(tab) {
     activeTab = tab;
     $("#kitchen-view").classList.toggle("hidden", tab !== "kitchen");
     $("#all-orders-view").classList.toggle("hidden", tab !== "massas" && tab !== "buffets");
-    $("#satisfaction-view").classList.toggle("hidden", tab !== "satisfaction");
     $("#menu-view").classList.toggle("hidden", tab !== "menu");
     $$(".tab").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
     if (tab === "massas" || tab === "buffets") {
@@ -655,7 +572,6 @@
       renderAppointments();
     }
     if (tab === "kitchen") renderKitchen();
-    if (tab === "satisfaction") renderSatisfaction();
   }
 
   function bindDateMask(input) {

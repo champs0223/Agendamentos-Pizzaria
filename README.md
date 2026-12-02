@@ -1,6 +1,6 @@
 # Mascavo Pizzas
 
-Painel web para administrar agendamentos de massas para pizzarias, eventos de buffet, cardápio e satisfação dos clientes.
+Painel web para administrar agendamentos de massas para pizzarias, eventos de buffet e cardápio.
 
 ## Backend PostgreSQL
 

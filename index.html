@@ -25,14 +25,13 @@
   </section>
   <main id="application" class="hidden">
     <section class="page-intro">
-      <div><p class="eyebrow">CENTRAL DE OPERAÇÕES</p><h2>Organize sua produção</h2><p>Acompanhe massas para pizzarias, buffets e a experiência dos clientes. Os bots podem enviar pedidos e avaliações pela API.</p></div>
+      <div><p class="eyebrow">CENTRAL DE OPERAÇÕES</p><h2>Organize sua produção</h2><p>Acompanhe massas para pizzarias e buffets. Os bots podem enviar pedidos pela API.</p></div>
       <div class="hero-pizza-wrap"><img src="img/pizza-hero.jpg" alt="Pizza artesanal" class="hero-pizza-img"></div>
     </section>
     <nav class="tabs" aria-label="Seções">
       <button class="tab active" data-tab="kitchen" type="button"><span aria-hidden="true">▦</span> Visão geral</button>
       <button class="tab" data-tab="massas" type="button"><span aria-hidden="true">◷</span> Massas para pizzarias</button>
       <button class="tab" data-tab="buffets" type="button"><span aria-hidden="true">✦</span> Buffets</button>
-      <button class="tab" data-tab="satisfaction" type="button"><span aria-hidden="true">♡</span> Satisfação</button>
       <button class="tab" data-tab="menu" type="button"><span aria-hidden="true">≡</span> Cardápio</button>
     </nav>
     <section id="kitchen-view">
@@ -64,21 +63,6 @@
         </div>
       </section>
       <section class="panel"><div class="panel-title"><h2>Agendamentos encontrados</h2></div><div id="appointment-list" class="appointment-list"></div></section>
-    </section>
-    <section id="satisfaction-view" class="hidden">
-      <div class="section-heading"><div><h2>Satisfação dos clientes</h2><p class="muted">Acompanhe as avaliações recebidas após os pedidos.</p></div><span class="integration-status"><span class="online-dot" aria-hidden="true"></span> PostgreSQL conectado</span></div>
-      <section class="satisfaction-metrics" aria-label="Indicadores de satisfação">
-        <article class="metric satisfaction-score"><span class="metric-label">Nota média</span><strong id="satisfaction-average">—</strong><span>de 5 pontos</span></article>
-        <article class="metric"><span class="metric-label">Avaliações recebidas</span><strong id="satisfaction-count">0</strong><span>respostas registradas</span></article>
-        <article class="metric"><span class="metric-label">Avaliações positivas</span><strong id="satisfaction-positive">—</strong><span>notas 4 e 5</span></article>
-      </section>
-      <div class="satisfaction-charts">
-        <section class="panel chart-panel"><div class="panel-title"><div><h2>Distribuição das notas</h2><p class="muted">Quantidade de avaliações por nota.</p></div></div><div id="satisfaction-distribution" class="rating-distribution"></div></section>
-        <section class="panel chart-panel"><div class="panel-title"><div><h2>Evolução da nota média</h2><p class="muted">Média mensal das avaliações recebidas.</p></div></div><div id="satisfaction-trend" class="line-chart"></div></section>
-        <section class="panel chart-panel"><div class="panel-title"><div><h2>Volume de avaliações</h2><p class="muted">Respostas recebidas nos últimos seis meses.</p></div></div><div id="satisfaction-volume" class="bar-chart"></div></section>
-      </div>
-      <section class="panel"><div class="panel-title"><div><h2>Comentários recentes</h2><p class="muted">Feedbacks vinculados aos pedidos.</p></div></div><div id="satisfaction-list" class="feedback-list"></div></section>
-      <aside id="satisfaction-integration-note" class="integration-note"><strong>Aguardando avaliações do chatbot</strong><p>A API está pronta para receber avaliações; os gráficos e comentários aparecerão assim que o chatbot enviar os primeiros dados.</p></aside>
     </section>
     <section id="menu-view" class="hidden">
       <section class="toolbar"><div><h2>Cardápio</h2><p class="muted">Gerencie sabores, categorias, preços e disponibilidade.</p></div><div><button class="secondary" id="restore-menu" type="button">Restaurar cardápio inicial</button> <button class="primary" id="new-flavor" type="button">＋ Adicionar sabor</button></div></section>
@@ -125,7 +109,6 @@
   <script defer src="js/utils.js"></script>
   <script defer src="js/storage.js"></script>
   <script defer src="js/cardapio.js"></script>
-  <script defer src="js/satisfacao.js"></script>
   <script defer src="js/agendamentos.js"></script>
   <script defer src="js/api.js"></script>
   <script defer src="js/filtros.js"></script>
